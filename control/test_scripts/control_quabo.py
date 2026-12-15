@@ -36,6 +36,10 @@
 #       (2) write BL data to FPGA memory from a host computer.
 #V11.3: add a new command for setting GOE mask
 #V11.4: add SW_1PPS command for resetting nanosec counter
+#V11.5: added two new commands:
+#       (1) override command for the new shutter board;
+#       (2) PPS out reset for resetting the 1PPS output from J1.
+#       Note: the shutter open/close logic is channged for the new shutter board.
 
 import os
 import socket
@@ -621,6 +625,11 @@ while True:
     "R-PH" to read ph data triggered by SW(firmware ver >=20.3)
     "W-BL" to write BL data through the host computer(firmware ver >=20.3)
     "SW_1PPS" to send "1PPS" to reset nanosec counter(firmware ver >=20.8)
+    "PPS-I" to set J1 as 1PPS input (firmware ver >= 21.7)
+    "PPS-O" to set J1 as 1PPS output (firmwaer ver >= 21.7)
+    "PPS-O-RESET" to reset the PPS clenaer for the 1PPS out sync (firmware ver >= 21.7)
+    "SH-OR-ON" to enable the shutter override output (firmware ver >= 21.7)
+    "SH-OR-OFF" to disable the sutter override out (firmware ver >= 21.7)
     or "q" to quit
     ''')
     if inp == 'q':
@@ -807,7 +816,7 @@ while True:
         for i in range(64):
             cmd_payload[i]=0
         cmd_payload[0] = 0x08
-        cmd_payload[1] = 0x00
+        cmd_payload[1] = 0x01
         sendit(cmd_payload)
 		
     elif inp == 'SHC_NEW':
@@ -815,7 +824,7 @@ while True:
         for i in range(64):
             cmd_payload[i]=0
         cmd_payload[0] = 0x08
-        cmd_payload[1] = 0x01
+        cmd_payload[1] = 0x00
         sendit(cmd_payload)
     elif inp == 'LF0':
         cmd_payload = bytearray(64)
@@ -935,3 +944,44 @@ while True:
             cmd_payload[i]=0
         cmd_payload[0] = 0x0f
         sendit(cmd_payload)
+    elif inp == 'PPS-I':
+        cmd_payload = bytearray(64)
+        for i in range(64):
+            cmd_payload[i] = 0
+        cmd_payload[0] = 0x10
+        cmd_payload[1] = 1
+        sendit(cmd_payload)
+    elif inp == 'PPS-O':
+        cmd_payload = bytearray(64)
+        for i in range(64):
+            cmd_payload[i] = 0
+        cmd_payload[0] = 0x10
+        cmd_payload[1] = 0
+        sendit(cmd_payload)
+    elif inp == 'PPS-O-RESET':
+        cmd_payload = bytearray(64)
+        for i in range(64):
+            cmd_payload[i] = 0
+        cmd_payload[0] = 0x11
+        # send reset cmd
+        cmd_payload[1] = 1
+        sendit(cmd_payload)
+        time.sleep(0.2)
+        # release it
+        cmd_payload[1] = 0
+        sendit(cmd_payload)
+    elif inp == 'SH-OR-ON':
+        cmd_payload = bytearray(64)
+        for i in range(64):
+            cmd_payload[i] = 0
+        cmd_payload[0] = 0x12
+        cmd_payload[1] = 1
+        sendit(cmd_payload)
+    elif inp == 'SH-OR-OFF':
+        cmd_payload = bytearray(64)
+        for i in range(64):
+            cmd_payload[i] = 0
+        cmd_payload[0] = 0x12
+        cmd_payload[1] = 0
+        sendit(cmd_payload)
+
