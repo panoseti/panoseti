@@ -108,20 +108,48 @@ class TestShutterNew:
         q.shutter_new(closed=True)
         assert sock.last_cmd[0] == 0x08
 
-    def test_closed_sets_byte1_to_1(self, quabo_and_sock) -> None:
+    def test_closed_sets_byte1_to_0(self, quabo_and_sock) -> None:
         q, sock = quabo_and_sock
         q.shutter_new(closed=True)
-        assert sock.last_cmd[1] == 0x01
+        assert sock.last_cmd[1] == 0x00
 
-    def test_open_sets_byte1_to_0(self, quabo_and_sock) -> None:
+    def test_open_sets_byte1_to_1(self, quabo_and_sock) -> None:
         q, sock = quabo_and_sock
         q.shutter_new(closed=False)
-        assert sock.last_cmd[1] == 0x00
+        assert sock.last_cmd[1] == 0x01
 
     def test_packet_length_is_64(self, quabo_and_sock) -> None:
         q, sock = quabo_and_sock
         q.shutter_new(closed=True)
         assert len(sock.last_cmd) == 64
+
+
+# ===========================================================================
+# TestShutterOverride / TestPps — firmware >= 21.7 commands
+# ===========================================================================
+
+class TestShutterOverride:
+    @pytest.mark.parametrize(("enable", "byte1"), [(True, 1), (False, 0)])
+    def test_packet(self, quabo_and_sock, enable, byte1) -> None:
+        q, sock = quabo_and_sock
+        q.shutter_override(enable)
+        assert bytes(sock.last_cmd) == bytes([0x12, byte1]) + bytes(62)
+
+
+class TestPps:
+    @pytest.mark.parametrize(("output", "byte1"), [(True, 0), (False, 1)])
+    def test_direction_packet(self, quabo_and_sock, output, byte1) -> None:
+        q, sock = quabo_and_sock
+        q.pps_direction(output)
+        assert bytes(sock.last_cmd) == bytes([0x10, byte1]) + bytes(62)
+
+    def test_out_reset_asserts_then_releases(self, quabo_and_sock, monkeypatch) -> None:
+        q, _ = quabo_and_sock
+        sent = []
+        monkeypatch.setattr(q, "send", lambda cmd: sent.append(bytes(cmd)))
+        monkeypatch.setattr("control.driver.quabo_driver.time.sleep", lambda _: None)
+        q.pps_out_reset()
+        assert sent == [bytes([0x11, 1]) + bytes(62), bytes([0x11, 0]) + bytes(62)]
 
 
 # ===========================================================================
