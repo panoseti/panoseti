@@ -315,8 +315,10 @@ class QUABO:
 
     def shutter_new(self, closed: bool) -> None:
         self.logger.info(f'shutter_new: {closed}')
+        # The current shutter board opens on 1 and closes on 0 (earlier boards
+        # were the opposite and are no longer supported).
         cmd = self.make_cmd(0x08)
-        cmd[1] = 0x01 if closed else 0x0
+        cmd[1] = 0x0 if closed else 0x01
         self.logger.debug("CMD (spaced): " + ' '.join(f'{b:02X}' for b in cmd))
         self.send(cmd)
 
@@ -332,6 +334,33 @@ class QUABO:
         cmd = self.make_cmd(0x0f)
         self.logger.debug("CMD (spaced): " + ' '.join(f'{b:02X}' for b in cmd))
         self.send(cmd)
+
+    def shutter_override(self, enable: bool) -> None:
+        """Enable/disable the shutter board's override output (firmware >= 21.7)."""
+        self.logger.info(f'shutter_override: {enable}')
+        cmd = self.make_cmd(0x12)
+        cmd[1] = 0x01 if enable else 0x0
+        self.logger.debug("CMD (spaced): " + ' '.join(f'{b:02X}' for b in cmd))
+        self.send(cmd)
+
+    def pps_direction(self, output: bool) -> None:
+        """Set J1 as 1PPS output (True) or input (False) (firmware >= 21.7)."""
+        self.logger.info(f'pps_direction: output - {output}')
+        cmd = self.make_cmd(0x10)
+        cmd[1] = 0x0 if output else 0x01
+        self.logger.debug("CMD (spaced): " + ' '.join(f'{b:02X}' for b in cmd))
+        self.send(cmd)
+
+    def pps_out_reset(self) -> None:
+        """Pulse the reset that re-syncs the J1 1PPS output (firmware >= 21.7)."""
+        self.logger.info('pps_out_reset')
+        cmd = self.make_cmd(0x11)
+        for value in (0x01, 0x0):   # assert, then release
+            cmd[1] = value
+            self.logger.debug("CMD (spaced): " + ' '.join(f'{b:02X}' for b in cmd))
+            self.send(cmd)
+            if value:
+                time.sleep(0.2)
 
     def write_maroc_config(self, config: dict[str, Any], config_path: Path) -> dict[str, Any]:
         self.logger.info(f'write_maroc_config to/from {config_path=}')
