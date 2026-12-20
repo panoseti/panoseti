@@ -163,8 +163,11 @@ services:
     entrypoint: ["/entrypoint-headnode-hw.sh"]
     # gRPC server disabled: with it as PID 1, a server crash restarts the
     # container and kills the `docker compose exec` HW test session running
-    # inside it. Falls back to the image default CMD (sleep infinity).
+    # inside it. `command` must be set explicitly: overriding `entrypoint`
+    # in compose clears the image's default CMD, which left gosu with no
+    # command to exec -- it printed usage, exited 1 and crash-looped.
     # command: ["pseti-grpc", "server", "--config", "/app/src/ci/hardware_software/configs/grpc/grpc-server.headnode.toml"]
+    command: ["sleep", "infinity"]
     restart: always
 
   # ── DAQ Node Profile ───────────────────────────────────────────────────────
