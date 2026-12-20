@@ -161,7 +161,10 @@ services:
       LOCAL_UID: "${HOST_UID:-1000}"
       LOCAL_GID: "${HOST_GID:-1000}"
     entrypoint: ["/entrypoint-headnode-hw.sh"]
-    command: ["pseti-grpc", "server", "--config", "/app/src/ci/hardware_software/configs/grpc/grpc-server.headnode.toml"]
+    # gRPC server disabled: with it as PID 1, a server crash restarts the
+    # container and kills the `docker compose exec` HW test session running
+    # inside it. Falls back to the image default CMD (sleep infinity).
+    # command: ["pseti-grpc", "server", "--config", "/app/src/ci/hardware_software/configs/grpc/grpc-server.headnode.toml"]
     restart: always
 
   # ── DAQ Node Profile ───────────────────────────────────────────────────────
