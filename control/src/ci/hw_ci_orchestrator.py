@@ -20,7 +20,7 @@ from ci.compose_env import compose_env  # noqa: E402
 
 
 def run_cmd(cmd: list[str], cwd: Path | str = _CONTROL_DIR) -> int:
-    print(f"\n>>> Running: {' '.join(cmd)}")
+    print(f"\n>>> Running: {' '.join(cmd)}", flush=True)
     # Use the current environment but ensure PSETI_CONTROL and IN_DOCKER_CI are not overriding host paths
     env = os.environ.copy()
     env.pop("PSETI_CONTROL", None)
@@ -36,6 +36,36 @@ def run_cmd(cmd: list[str], cwd: Path | str = _CONTROL_DIR) -> int:
     env = compose_env(env)
 
     return subprocess.run(cmd, cwd=cwd, env=env).returncode
+
+def dump_diagnostics() -> None:
+    """Print local container state and headnode-server logs for post-mortem.
+
+    `pseti test hw down -v` removes every CI container in the final
+    teardown, so a crash-looping container leaves no trace once the job
+    ends. Call this before teardown so exit codes, OOM status, restart
+    counts and logs land in the GitHub Actions log. Never raises.
+    """
+    print("\n>>> Collecting container diagnostics before teardown...", flush=True)
+    compose = ["docker", "compose", "-f", "src/ci/docker-compose.hw-sw.yml"]
+    cmds = [
+        ["docker", "ps", "-a", "--format",
+         "{{.Names}}\t{{.Status}}\t{{.Label \"com.docker.compose.project\"}}"],
+        ["sh", "-c",
+         "for c in $(docker ps -aq --filter label=com.docker.compose.project=ci); do "
+         "docker inspect \"$c\" --format "
+         "'{{.Name}} cmd={{.Config.Cmd}} status={{.State.Status}} exit={{.State.ExitCode}} "
+         "oom={{.State.OOMKilled}} restarts={{.RestartCount}} error={{.State.Error}} "
+         "finished={{.State.FinishedAt}}'; done"],
+        [*compose, "--profile", "headnode", "logs", "--no-color", "--timestamps",
+         "--tail", "300", "headnode-server"],
+        ["sh", "-c", "ss -ltnp 2>/dev/null | grep -E ':(50051|6379|8086|3100|3000|12345)\\b' || true"],
+    ]
+    for cmd in cmds:
+        try:
+            run_cmd(cmd)
+        except Exception as exc:  # diagnostics must never mask the real failure
+            print(f"(diagnostic command failed: {exc})", flush=True)
+
 
 def main():
     parser = argparse.ArgumentParser(description="PSETI HITL CI Orchestrator")
@@ -68,6 +98,10 @@ def main():
             failed = True
             if not args_parsed.no_fail_fast:
                 break
+
+    # Capture container state before teardown removes the evidence.
+    if failed:
+        dump_diagnostics()
 
     # Final cleanup sequence
     print("\n>>> Performing final safety teardown...")
