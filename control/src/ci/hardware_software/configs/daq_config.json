@@ -6,7 +6,7 @@
     "daq_node_module_limit": 4,
     "daq_nodes": [
         {
-            "username": "panoseti",
+            "username": "test",
             "data_dir": "/mnt/panoseti-test/",
             "ip_addr": "192.168.0.228",
             "module_ids": [
